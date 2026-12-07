@@ -7,6 +7,9 @@ Este guia leva você do zero até o sistema funcionando no servidor e no celular
 > Ele ainda usa **HTTP, sem criptografia**: a senha viaja aberta pela rede. Use somente contas
 > de teste até o servidor ter HTTPS (seção 7).
 
+> **Sem acesso a esse servidor?** Rode tudo no seu computador com Windows e use o celular pela
+> internet, de graça: veja [Servidor no próprio computador](#servidor-no-próprio-computador-windows--cloudflare).
+
 **Sumário**
 
 1. [O que é cada parte](#1-o-que-é-cada-parte)
@@ -17,6 +20,7 @@ Este guia leva você do zero até o sistema funcionando no servidor e no celular
 6. [Problemas comuns](#6-problemas-comuns)
 7. [Voltar para HTTPS](#7-voltar-para-https)
 8. [Para quem vai mexer no código](#8-para-quem-vai-mexer-no-código)
+- [Servidor no próprio computador (Windows + Cloudflare)](#servidor-no-próprio-computador-windows--cloudflare)
 
 ---
 
@@ -419,3 +423,40 @@ real. O workflow **Build** roda tudo isso no GitHub com um MariaDB próprio.
 Detalhes técnicos (variáveis do `.env`, Brevo, Mercado Pago, migrações antigas, cobertura de
 testes): [docs/referencia-tecnica.md](docs/referencia-tecnica.md). Mais sobre o APK:
 [mobile/README.md](mobile/README.md).
+
+---
+
+## Servidor no próprio computador (Windows + Cloudflare)
+
+Para usar o app sem depender do servidor de teste. É gratuito e não pede cartão. O app funciona
+**enquanto o computador estiver ligado com a janela do servidor aberta**.
+
+1. **Instale o XAMPP** (https://www.apachefriends.org) na pasta padrão, `C:\xampp`.
+2. **Baixe o projeto** (botão verde *Code* → *Download ZIP* no GitHub) e extraia de modo que fique
+   `C:\xampp\htdocs\sisc-test\INICIAR-SERVIDOR.bat` (renomeie a pasta extraída para `sisc-test`; cuidado
+   com a pasta repetida que o Windows cria ao extrair).
+3. **Dê dois cliques em `INICIAR-SERVIDOR.bat`.** Ele liga o MySQL e o Apache do XAMPP, cria o banco
+   `db_sisc` com as tabelas e os dados de exemplo (só na primeira vez), libera as contas de teste,
+   baixa o `cloudflared` e abre um túnel HTTPS gratuito do Cloudflare.
+4. No fim, a janela mostra um endereço como `https://palavras-aleatorias.trycloudflare.com/sisc-test`
+   (já copiado). No celular: CondoConnect → **Alterar o endereço do condomínio** → cole o endereço →
+   **Testar conexão** → entre.
+
+**Contas de teste** (senha de todas: `DemoCondo@2026!`):
+
+| Nível | E-mail |
+|---|---|
+| Administrador | `perfil44@demo.example.test` |
+| Síndico | `perfil41@demo.example.test` |
+| Morador | `perfil1@demo.example.test` |
+| Prestador | `perfil25@demo.example.test` |
+
+Observações:
+- O endereço do túnel **muda a cada vez** que a janela é aberta: digite o novo no app.
+- Fechar a janela desliga o túnel. Os dados ficam guardados no MySQL do XAMPP.
+- Porta 80 ocupada (Skype, IIS): feche o programa ou rode
+  `powershell -ExecutionPolicy Bypass -File tools\servidor-windows.ps1 -PortaApache 8080` com o Apache
+  do XAMPP configurado nessa porta.
+- Rede de escola ou empresa pode bloquear o Cloudflare: use outra rede (ex.: roteador do celular).
+- As contas de teste têm senha pública. Antes de colocar dados reais, crie contas próprias com
+  `C:\xampp\php\php.exe tools\criar-conta.php` e troque `APP_DEMO_LOGIN=1` por `0` no `.env`.

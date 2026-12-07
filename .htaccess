@@ -6,7 +6,7 @@ Options -Indexes
 </FilesMatch>
 
 # Source, archives and tools must never be served by the web server.
-<FilesMatch "(?i)\.(sql|rar|zip|phar|log|ini)$">
+<FilesMatch "(?i)\.(sql|rar|zip|phar|log|ini|bat|cmd|ps1|exe)$">
     Require all denied
 </FilesMatch>
 RewriteEngine On
