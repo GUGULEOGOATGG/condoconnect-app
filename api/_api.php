@@ -5,6 +5,22 @@ set_exception_handler(static function(Throwable $e): void {
     apiJson($status, $payload);
 });
 
+/**
+ * Cabeçalho Authorization da requisição. O Apache com mod_php (ex.: XAMPP no Windows) e o FastCGI
+ * costumam não colocá-lo em $_SERVER; nesse caso ele é lido direto dos cabeçalhos recebidos.
+ */
+function apiAuthorizationHeader(): string
+{
+    foreach (['HTTP_AUTHORIZATION', 'REDIRECT_HTTP_AUTHORIZATION'] as $key) {
+        if (isset($_SERVER[$key]) && is_string($_SERVER[$key]) && $_SERVER[$key] !== '') return $_SERVER[$key];
+    }
+    $headers = function_exists('getallheaders') ? getallheaders() : (function_exists('apache_request_headers') ? apache_request_headers() : []);
+    foreach (is_array($headers) ? $headers : [] as $name => $value) {
+        if (is_string($name) && strcasecmp($name, 'Authorization') === 0 && is_string($value)) return $value;
+    }
+    return '';
+}
+
 /** Expected input conflicts remain client errors; unexpected failures are logged. */
 function apiFailureResponse(Throwable $error): array
 {

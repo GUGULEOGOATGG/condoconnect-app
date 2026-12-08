@@ -131,7 +131,7 @@ if ($action === 'forgot_password') {
     apiJson(200, ['message' => 'Se o e-mail estiver cadastrado, você receberá um link de recuperação.']);
 }
 
-$authorization = (string)($_SERVER['HTTP_AUTHORIZATION'] ?? $_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? '');
+$authorization = apiAuthorizationHeader();
 if (!preg_match('/^Bearer\s+([a-f0-9]{64})$/Di', $authorization, $matches)) apiJson(401, ['error' => 'Entre novamente para continuar.']);
 $token = $matches[1];
 $user = apiTokenUser($token);

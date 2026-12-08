@@ -9,7 +9,7 @@ if ($_SERVER['REQUEST_METHOD'] !== 'GET') {
     apiJson(405, ['error' => 'Método não permitido.']);
 }
 
-$authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
+$authorization = apiAuthorizationHeader();
 if (!preg_match('/^Bearer\s+(.+)$/i', $authorization, $matches)) {
     apiJson(401, ['error' => 'Sessão inválida. Entre novamente.']);
 }
