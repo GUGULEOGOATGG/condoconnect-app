@@ -55,6 +55,13 @@ function LerTexto([string]$url) {
         return ''
     }
 }
+function Nativo([scriptblock]$comando) {
+    # No Windows PowerShell, um programa externo que escreve no stderr vira erro e, com
+    # ErrorActionPreference=Stop, derruba o script. Aqui o resultado é conferido pelo $LASTEXITCODE.
+    $anterior = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try { & $comando } finally { $ErrorActionPreference = $anterior }
+}
 function DefinirNoEnv([string]$arquivo, [string]$chave, [string]$valor) {
     $linhas = @()
     if (Test-Path $arquivo) { $linhas = @([IO.File]::ReadAllLines($arquivo)) }
@@ -124,22 +131,22 @@ Passo "Preparando o banco $Banco"
 $env_ = Join-Path $projeto '.env'
 Push-Location $projeto
 try {
-    & $php tools\configurar-banco.php --testar *> $null
+    Nativo { & $php tools\configurar-banco.php --testar *> $null }
     $bancoPronto = ($LASTEXITCODE -eq 0)
     if (-not $bancoPronto) {
         # O XAMPP vem com o usuário root sem senha. Se você definiu uma senha, ela é pedida aqui.
         $senha = ''
-        & $mysql -u root -h 127.0.0.1 -e 'SELECT 1' *> $null
+        Nativo { & $mysql -u root -h 127.0.0.1 -e 'SELECT 1' *> $null }
         if ($LASTEXITCODE -ne 0) {
             $segura = Read-Host 'Senha do usuário root do MySQL do XAMPP' -AsSecureString
             $senha = [Runtime.InteropServices.Marshal]::PtrToStringAuto([Runtime.InteropServices.Marshal]::SecureStringToBSTR($segura))
         }
         $argumentos = @('-u', 'root', '-h', '127.0.0.1')
         if ($senha -ne '') { $argumentos += "--password=$senha" }
-        & $mysql @argumentos -e "CREATE DATABASE IF NOT EXISTS ``$Banco`` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+        Nativo { & $mysql @argumentos -e "CREATE DATABASE IF NOT EXISTS ``$Banco`` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" 2>&1 | ForEach-Object { "    $_" } }
         if ($LASTEXITCODE -ne 0) { Falha 'Não consegui criar o banco. Confira a senha do root do MySQL no XAMPP.' }
         # Respostas do configurar-banco.php: endereço, porta, banco, usuário, senha, importar? migrar?
-        @('127.0.0.1', '3306', $Banco, 'root', $senha, 's', 's') | & $php tools\configurar-banco.php
+        Nativo { @('127.0.0.1', '3306', $Banco, 'root', $senha, 's', 's') | & $php tools\configurar-banco.php 2>&1 | ForEach-Object { "    $_" } }
         if ($LASTEXITCODE -ne 0) { Falha 'A configuração do banco falhou; a mensagem acima diz o motivo.' }
     }
 } finally { Pop-Location }
