@@ -19,6 +19,8 @@ param(
 $ErrorActionPreference = 'Stop'
 try { [Console]::OutputEncoding = [Text.Encoding]::UTF8 } catch {}
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+# Texto encaminhado aos programas (php.exe) em UTF-8 sem BOM: com BOM, o primeiro valor chega como "\uFEFF127.0.0.1".
+$OutputEncoding = New-Object Text.UTF8Encoding $false
 
 function Passo([string]$texto) { Write-Host ''; Write-Host "==> $texto" -ForegroundColor Cyan }
 function Ok([string]$texto) { Write-Host "    OK: $texto" -ForegroundColor Green }
@@ -61,6 +63,17 @@ function Nativo([scriptblock]$comando) {
     $anterior = $ErrorActionPreference
     $ErrorActionPreference = 'Continue'
     try { & $comando } finally { $ErrorActionPreference = $anterior }
+}
+function Mostrar {
+    # Mostra a saída do php.exe/mysql.exe recuada; linhas do stderr chegam como ErrorRecord.
+    process {
+        $texto = "$_"
+        if ($_ -is [Management.Automation.ErrorRecord]) {
+            $texto = $_.Exception.Message
+            if ($texto -eq 'System.Management.Automation.RemoteException') { $texto = '' }
+        }
+        Write-Host "    $texto"
+    }
 }
 function DefinirNoEnv([string]$arquivo, [string]$chave, [string]$valor) {
     $linhas = @()
@@ -143,10 +156,10 @@ try {
         }
         $argumentos = @('-u', 'root', '-h', '127.0.0.1')
         if ($senha -ne '') { $argumentos += "--password=$senha" }
-        Nativo { & $mysql @argumentos -e "CREATE DATABASE IF NOT EXISTS ``$Banco`` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" 2>&1 | ForEach-Object { "    $_" } }
+        Nativo { & $mysql @argumentos -e "CREATE DATABASE IF NOT EXISTS ``$Banco`` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;" 2>&1 | Mostrar }
         if ($LASTEXITCODE -ne 0) { Falha 'Não consegui criar o banco. Confira a senha do root do MySQL no XAMPP.' }
         # Respostas do configurar-banco.php: endereço, porta, banco, usuário, senha, importar? migrar?
-        Nativo { @('127.0.0.1', '3306', $Banco, 'root', $senha, 's', 's') | & $php tools\configurar-banco.php 2>&1 | ForEach-Object { "    $_" } }
+        Nativo { @('127.0.0.1', '3306', $Banco, 'root', $senha, 's', 's') | & $php tools\configurar-banco.php 2>&1 | Mostrar }
         if ($LASTEXITCODE -ne 0) { Falha 'A configuração do banco falhou; a mensagem acima diz o motivo.' }
     }
 } finally { Pop-Location }

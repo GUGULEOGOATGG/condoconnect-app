@@ -23,6 +23,8 @@ function ask(string $label, string $default, bool $secret = false): string {
     $line = fgets(STDIN);
     if ($hide) { shell_exec('stty echo'); fwrite(STDOUT, PHP_EOL); }
     $line = $line === false ? '' : rtrim($line, "\r\n");
+    // O Windows PowerShell pode mandar uma marca de UTF-8 (BOM) no início do que é digitado ou encaminhado.
+    $line = (string)preg_replace('/^\xEF\xBB\xBF/', '', $line);
     return $line === '' ? $default : $line;
 }
 function confirm(string $question): bool {
