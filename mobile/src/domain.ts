@@ -50,6 +50,13 @@ export function validateReservation(input: NewReservation, now = new Date()): st
   if (input.observacao.length > 500) return 'A observação pode ter até 500 caracteres.';
   return null;
 }
+/**
+ * APK com banco de dados local (EXPO_PUBLIC_LOCAL_DB=1): o app usa um banco SQLite no próprio aparelho
+ * em vez do servidor PHP. As telas são as mesmas; só o destino das chamadas muda (src/local/server.ts).
+ */
+export const localDatabase = process.env.EXPO_PUBLIC_LOCAL_DB === '1';
+/** Endereço fixo do modo local. Nunca é acessado pela rede: as chamadas são respondidas no aparelho. */
+export const LOCAL_SERVER_URL = 'https://banco-local.condoconnect';
 /** HTTP só é aceito em um APK de teste gerado com EXPO_PUBLIC_ALLOW_HTTP=1 (veja mobile/.env). */
 export const allowsInsecureHttp = process.env.EXPO_PUBLIC_ALLOW_HTTP === '1';
 /** Únicos servidores liberados em HTTP. Igual a android/app/src/release/res/xml/network_security_config.xml. */

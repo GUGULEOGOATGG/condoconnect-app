@@ -4,6 +4,12 @@ name: Android APK
 # No GitHub: aba Actions > "Android APK" > Run workflow. Ao terminar, o APK fica em Releases > "CondoConnect APK de teste".
 on:
   workflow_dispatch:
+    inputs:
+      variante:
+        description: 'teste = usa o servidor PHP; local = banco de dados SQLite no próprio celular, sem servidor'
+        type: choice
+        options: [teste, local]
+        default: teste
   push:
     branches: [main]
     paths: ['mobile/**', 'api/mobile.php', '.github/workflows/android-apk.yml']
@@ -44,12 +50,14 @@ jobs:
         env:
           EXPO_PUBLIC_API_BASE_URL: http://2.24.65.149:8080/sisc-test
           EXPO_PUBLIC_ALLOW_HTTP: '1'
+          # Variante "local": o app usa o banco SQLite do aparelho (src/local) e não acessa servidor.
+          EXPO_PUBLIC_LOCAL_DB: ${{ inputs.variante == 'local' && '1' || '0' }}
         run: |
           chmod +x gradlew
           ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
       - uses: actions/upload-artifact@v4
         with:
-          name: condoconnect-apk
+          name: condoconnect-apk-${{ inputs.variante || 'teste' }}
           path: mobile/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error
       # A release "apk-teste" não é apagada: só o arquivo do APK é trocado (o link continua o mesmo)
@@ -58,19 +66,27 @@ jobs:
       - name: Publicar o APK em Releases
         env:
           GH_TOKEN: ${{ github.token }}
+          VARIANTE: ${{ inputs.variante || 'teste' }}
         run: |
-          apk="$RUNNER_TEMP/CondoConnect-teste.apk"
+          if [ "$VARIANTE" = local ]; then
+            tag=apk-local; arquivo=CondoConnect-local.apk; titulo="CondoConnect APK com banco local"
+            descricao="APK com banco de dados SQLite no próprio celular (Android 7+, 64 bits). Funciona sem servidor e sem internet; contas de exemplo com a senha Condo@2026 (admin@condo.com, sindico@condo.com, morador@condo.com, prestador@condo.com)."
+          else
+            tag=apk-teste; arquivo=CondoConnect-teste.apk; titulo="CondoConnect APK de teste"
+            descricao="APK de teste (Android 7+, 64 bits), ligado a http://2.24.65.149:8080/sisc-test. Conexão sem criptografia: não distribuir para moradores."
+          fi
+          apk="$RUNNER_TEMP/$arquivo"
           cp android/app/build/outputs/apk/release/app-release.apk "$apk"
-          notes="APK de teste (Android 7+, 64 bits), ligado a http://2.24.65.149:8080/sisc-test. Conexão sem criptografia: não distribuir para moradores.
+          notes="$descricao
 
           Versão $(grep -o 'versionName "[^"]*"' android/app/build.gradle | cut -d'"' -f2), commit ${GITHUB_SHA::7}, gerado em $(date -u '+%d/%m/%Y %H:%M') UTC.
           SHA-256 do APK: $(sha256sum "$apk" | cut -d' ' -f1)"
-          if gh release view apk-teste > /dev/null 2>&1; then
-            git tag -f apk-teste "$GITHUB_SHA"
-            git push -f origin refs/tags/apk-teste
-            gh release upload apk-teste "$apk" --clobber
-            gh release edit apk-teste --title "CondoConnect APK de teste" --notes "$notes"
+          if gh release view "$tag" > /dev/null 2>&1; then
+            git tag -f "$tag" "$GITHUB_SHA"
+            git push -f origin "refs/tags/$tag"
+            gh release upload "$tag" "$apk" --clobber
+            gh release edit "$tag" --title "$titulo" --notes "$notes"
           else
-            gh release create apk-teste "$apk" --target "$GITHUB_SHA" --title "CondoConnect APK de teste" --notes "$notes"
+            gh release create "$tag" "$apk" --target "$GITHUB_SHA" --title "$titulo" --notes "$notes"
           fi
-          echo "Link direto: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/apk-teste/CondoConnect-teste.apk" >> "$GITHUB_STEP_SUMMARY"
+          echo "Link direto: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$tag/$arquivo" >> "$GITHUB_STEP_SUMMARY"

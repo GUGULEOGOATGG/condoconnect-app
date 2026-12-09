@@ -3,10 +3,14 @@ import * as SecureStore from 'expo-secure-store';
 import { ApiClient, ApiError, testConnection } from './api';
 import type { ConnectionReport } from './api';
 import type { AdminOverview, AdminUser, Bootstrap, CommunityInput, LoginResult, Message, NewReservation, NewTicket, NoticeInput, Provider, Registration, User } from './types';
-import { normalizeServerUrl } from './domain';
+import { LOCAL_SERVER_URL, localDatabase, normalizeServerUrl } from './domain';
+import { createLocalServer } from './local/server';
+import { sqliteStore } from './local/sqliteStore';
 
 type AppContextValue = {
   data: Bootstrap | null; mode: 'live' | null; serverUrl: string; starting: boolean;
+  /** true no APK com banco de dados local (SQLite no aparelho). */
+  local: boolean; resetLocalData: () => Promise<void>;
   refreshing: boolean; error: string; clearError: () => void;
   configure: (url: string) => Promise<void>; checkConnection: (url?: string) => Promise<ConnectionReport>; login: (email: string, password: string, code?: string) => Promise<boolean>;
   register: (values: Registration) => Promise<void>; forgotPassword: (email: string) => Promise<string>;
@@ -25,6 +29,10 @@ type AppContextValue = {
 };
 const Context = createContext<AppContextValue | null>(null);
 const SESSION_KEY = 'condoconnect.session.v1', SERVER_KEY = 'condoconnect.server.v1';
+// No APK local, as chamadas do ApiClient são respondidas pelo servidor local (banco SQLite do aparelho).
+const localServer = localDatabase ? createLocalServer(sqliteStore(), { latencyMs: 120 }) : null;
+const transport: typeof fetch = localServer ? localServer.fetch : fetch;
+const newClient = (url: string, token: string | null = null) => new ApiClient(url, token, transport);
 export function AppProvider({ children }: { children: React.ReactNode }) {
   const [data, setData] = useState<Bootstrap | null>(null);
   const [mode, setMode] = useState<'live' | null>(null);
@@ -40,14 +48,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const configured = await SecureStore.getItemAsync(SERVER_KEY);
-        const defaultUrl = process.env.EXPO_PUBLIC_API_BASE_URL || '';
+        const configured = localDatabase ? null : await SecureStore.getItemAsync(SERVER_KEY);
+        const defaultUrl = localDatabase ? LOCAL_SERVER_URL : process.env.EXPO_PUBLIC_API_BASE_URL || '';
         setServerUrl(configured || defaultUrl);
         const stored = await SecureStore.getItemAsync(SESSION_KEY);
         if (stored) {
           const session = JSON.parse(stored);
           if (typeof session.server !== 'string' || !/^[a-f0-9]{64}$/.test(session.token)) throw new Error('Sessão local inválida.');
-          const restored = new ApiClient(session.server, session.token);
+          if ((session.server === LOCAL_SERVER_URL) !== localDatabase) throw new ApiError('Sessão de outro modo do aplicativo.', 401);
+          const restored = newClient(session.server, session.token);
           const payload = await bootstrap(restored);
           client.current = restored; setServerUrl(session.server); setData(payload); setMode('live');
         }
@@ -63,7 +72,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
   const publicApi = () => {
     if (!serverUrl) throw new Error('Informe o endereço do servidor em “Conectar ao meu condomínio”.');
-    return new ApiClient(serverUrl);
+    return newClient(serverUrl);
   };
   const establish = async (result: LoginResult, connection: ApiClient, attempt: number) => {
     if (!result.token || !result.user) throw new Error('Resposta de autenticação inválida.');
@@ -101,9 +110,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     return result;
   };
   const value: AppContextValue = {
-    data, mode, serverUrl, starting, refreshing, error, clearError: () => setError(''), refresh,
+    data, mode, serverUrl, starting, refreshing, error, clearError: () => setError(''), refresh, local: localDatabase,
+    resetLocalData: async () => {
+      if (!localServer) return;
+      generation.current++; client.current = null; condominio.current = 0; setData(null); setMode(null); setError('');
+      await SecureStore.deleteItemAsync(SESSION_KEY);
+      await localServer.reset();
+    },
     configure: async input => {
-      const url = normalizeServerUrl(input), connection = new ApiClient(url);
+      const url = normalizeServerUrl(input), connection = newClient(url);
       const result = await connection.request<{ mobile_api: number }>('ping');
       if (result.mobile_api !== 1) throw new Error('Esta instalação ainda não tem a API do aplicativo.');
       await SecureStore.setItemAsync(SERVER_KEY, url); setServerUrl(url);
@@ -111,7 +126,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     checkConnection: async url => {
       const target = (url ?? serverUrl).trim();
       if (!target) throw new Error('Informe o endereço do servidor em “Conectar ao meu condomínio”.');
-      return testConnection(target);
+      return testConnection(target, transport);
     },
     login: async (email, senha, codigo = '') => {
       const attempt = generation.current;

@@ -21,6 +21,7 @@ Este guia leva você do zero até o sistema funcionando no servidor e no celular
 7. [Voltar para HTTPS](#7-voltar-para-https)
 8. [Para quem vai mexer no código](#8-para-quem-vai-mexer-no-código)
 - [Servidor no próprio computador (Windows + Cloudflare)](#servidor-no-próprio-computador-windows--cloudflare)
+- [APK com banco de dados local (sem servidor)](#apk-com-banco-de-dados-local-sem-servidor)
 
 ---
 
@@ -460,3 +461,31 @@ Observações:
 - Rede de escola ou empresa pode bloquear o Cloudflare: use outra rede (ex.: roteador do celular).
 - As contas de teste têm senha pública. Antes de colocar dados reais, crie contas próprias com
   `C:\xampp\php\php.exe tools\criar-conta.php` e troque `APP_DEMO_LOGIN=1` por `0` no `.env`.
+
+---
+
+## APK com banco de dados local (sem servidor)
+
+Uma variante do app guarda tudo em um **banco SQLite no próprio celular**. Não precisa de servidor,
+de PC ligado nem de internet: login, chamados, conversas, reservas, comunicados e o painel do
+administrador funcionam com as mesmas telas e as mesmas regras de permissão do servidor PHP.
+
+- **Baixar:** https://github.com/GUGULEOGOATGG/condoconnect-app/releases/download/apk-local/CondoConnect-local.apk
+- **Gerar de novo:** GitHub → Actions → **Android APK** → Run workflow → variante **local**.
+- Os dados de um celular não aparecem em outro: cada aparelho tem o próprio banco.
+- Perfil → **Restaurar dados de exemplo** apaga o que foi criado e volta ao início.
+
+Contas de exemplo (senha de todas: `Condo@2026`):
+
+| Nível | E-mail |
+|---|---|
+| Administrador | `admin@condo.com` |
+| Síndico | `sindico@condo.com` |
+| Morador | `morador@condo.com` (também `joao@condo.com`) |
+| Prestador | `prestador@condo.com` (também `fernanda@condo.com`) |
+| Síndico aguardando aprovação | `paula@condo.com` (aprovar pelo administrador) |
+
+Como funciona: com `EXPO_PUBLIC_LOCAL_DB=1`, o app responde às mesmas operações de
+`api/mobile.php` dentro do aparelho (`mobile/src/local/server.ts`) e grava em SQLite
+(`mobile/src/local/sqliteStore.ts`, uma tabela por entidade: `users`, `tickets`, `chats`, `mensagens`...).
+As senhas ficam guardadas como hash SHA-256 com sal. Os testes ficam em `mobile/tests/local.test.ts`.

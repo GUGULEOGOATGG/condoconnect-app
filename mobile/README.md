@@ -174,3 +174,31 @@ do backend.
 - **Sem banco MySQL nesta entrega:** as consultas reais das novas operações reutilizam
   funções já existentes do site, mas não foram executadas contra um banco real, nem em
   aparelho físico/emulador. Teste no seu servidor antes de liberar para os moradores.
+
+---
+
+## APK com banco de dados local (sem servidor)
+
+Uma variante do app guarda tudo em um **banco SQLite no próprio celular**. Não precisa de servidor,
+de PC ligado nem de internet: login, chamados, conversas, reservas, comunicados e o painel do
+administrador funcionam com as mesmas telas e as mesmas regras de permissão do servidor PHP.
+
+- **Baixar:** https://github.com/GUGULEOGOATGG/condoconnect-app/releases/download/apk-local/CondoConnect-local.apk
+- **Gerar de novo:** GitHub → Actions → **Android APK** → Run workflow → variante **local**.
+- Os dados de um celular não aparecem em outro: cada aparelho tem o próprio banco.
+- Perfil → **Restaurar dados de exemplo** apaga o que foi criado e volta ao início.
+
+Contas de exemplo (senha de todas: `Condo@2026`):
+
+| Nível | E-mail |
+|---|---|
+| Administrador | `admin@condo.com` |
+| Síndico | `sindico@condo.com` |
+| Morador | `morador@condo.com` (também `joao@condo.com`) |
+| Prestador | `prestador@condo.com` (também `fernanda@condo.com`) |
+| Síndico aguardando aprovação | `paula@condo.com` (aprovar pelo administrador) |
+
+Como funciona: com `EXPO_PUBLIC_LOCAL_DB=1`, o app responde às mesmas operações de
+`api/mobile.php` dentro do aparelho (`mobile/src/local/server.ts`) e grava em SQLite
+(`mobile/src/local/sqliteStore.ts`, uma tabela por entidade: `users`, `tickets`, `chats`, `mensagens`...).
+As senhas ficam guardadas como hash SHA-256 com sal. Os testes ficam em `mobile/tests/local.test.ts`.
